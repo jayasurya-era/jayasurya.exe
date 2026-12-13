@@ -25,7 +25,7 @@ interface BreakableBlock {
   used: boolean;
 }
 
-export type BlockHitCallback = (type: "brick" | "question") => void;
+export type BlockHitCallback = (type: "brick" | "question" | "skycoin") => void;
 
 export class World3D {
   private renderer: THREE.WebGLRenderer;
@@ -41,12 +41,29 @@ export class World3D {
   private rightLeg: THREE.Mesh;
   private leftArm: THREE.Group;
   private rightArm: THREE.Group;
+  private headGroup: THREE.Group;
+  private eyeL: THREE.Mesh;
+  private eyeR: THREE.Mesh;
+  private capeUpper: THREE.Group;
+  private capeLower: THREE.Mesh;
+  private starAura: THREE.Mesh;
   private capMat: THREE.MeshStandardMaterial;
   private shirtMat: THREE.MeshStandardMaterial;
 
   private clouds: THREE.Group[] = [];
   private birds: THREE.Group[] = [];
+  private butterflies: THREE.Group[] = [];
   private trees: THREE.Group[] = [];
+  private cars: { group: THREE.Group; speed: number }[] = [];
+  private mushrooms: THREE.Group[] = [];
+  private stars: THREE.Mesh[] = [];
+  private piranhas: THREE.Group[] = [];
+  private skyIslands: THREE.Group[] = [];
+  private windmills: THREE.Group[] = [];
+  private skyCoins: { mesh: THREE.Mesh; collected: boolean }[] = [];
+  private collectRing: THREE.Mesh;
+  private collectRingLife = 0;
+  private lastFireworkTime = 0;
   private blocks: BreakableBlock[] = [];
   private lighthouseBeam: THREE.Mesh;
   private goalFlag: THREE.Mesh;
@@ -56,6 +73,10 @@ export class World3D {
 
   private jumpY = 0;
   private jumpVel = 0;
+  private groundY = 0;
+  private isGrounded = true;
+  private starPower = false;
+  private megaTrail = false;
   private wasInAir = false;
   private mouseX = 0;
   private mouseY = 0;
@@ -108,7 +129,19 @@ export class World3D {
     this.buildVoxelBirds();
     this.buildMinecraftTreesAndBuildings();
     this.buildMarioPipesAndBlocks();
+    this.buildRoadCars();
+    this.buildMushroomsAndStars();
+    this.buildButterflies();
+    this.buildSkyIslands();
+    this.buildWindmills();
     this.lighthouseBeam = this.buildLighthouse(9.5, -5.5);
+
+    this.collectRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.9, 0.08, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0 })
+    );
+    this.collectRing.rotation.x = Math.PI / 2;
+    this.scene.add(this.collectRing);
     this.goalFlag = this.buildGoalFlagpoleAndCastle(118);
 
     const coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.14, 16);
@@ -136,6 +169,12 @@ export class World3D {
     this.rightLeg = built.rightLeg;
     this.leftArm = built.leftArm;
     this.rightArm = built.rightArm;
+    this.headGroup = built.headGroup;
+    this.eyeL = built.eyeL;
+    this.eyeR = built.eyeR;
+    this.capeUpper = built.capeUpper;
+    this.capeLower = built.capeLower;
+    this.starAura = built.starAura;
     this.scene.add(this.heroGroup);
 
     window.addEventListener("resize", this.onResize);
@@ -374,24 +413,59 @@ export class World3D {
       pipeGrp.position.set(x, 0, -2.8);
       this.scene.add(pipeGrp);
 
-      // Raised slightly to y = 3.55 for clean headroom above hero
+      // Animated 3D Piranha Bud popping out of every second pipe
+      if (x % 20 === 6) {
+        const pGrp = new THREE.Group();
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.12, 0.9, 8),
+          new THREE.MeshStandardMaterial({ color: 0x38b000 })
+        );
+        stem.position.y = 0.45;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xff3b5c })
+        );
+        head.position.y = 1.0;
+        const spot = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.14, 0.18),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        spot.position.set(0.18, 1.15, 0.22);
+        pGrp.add(stem, head, spot);
+        pGrp.position.set(x, 0.4, -2.8);
+        this.scene.add(pGrp);
+        this.piranhas.push(pGrp);
+      }
+
+      // Positioned at y = 2.95 so hero can both smash from below AND jump onto the top!
       const qBlock = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), qMatBase.clone());
-      qBlock.position.set(x + 3.5, 3.55, 0.2);
+      qBlock.position.set(x + 3.5, 2.95, 0.2);
       qBlock.castShadow = true;
       this.scene.add(qBlock);
-      this.blocks.push({ mesh: qBlock, type: "question", baseY: 3.55, bounceY: 0, bounceVel: 0, broken: false, used: false });
+      this.blocks.push({ mesh: qBlock, type: "question", baseY: 2.95, bounceY: 0, bounceVel: 0, broken: false, used: false });
 
       const bLeft = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), brickMatBase.clone());
-      bLeft.position.set(x + 2.5, 3.55, 0.2);
+      bLeft.position.set(x + 2.5, 2.95, 0.2);
       bLeft.castShadow = true;
       this.scene.add(bLeft);
-      this.blocks.push({ mesh: bLeft, type: "brick", baseY: 3.55, bounceY: 0, bounceVel: 0, broken: false, used: false });
+      this.blocks.push({ mesh: bLeft, type: "brick", baseY: 2.95, bounceY: 0, bounceVel: 0, broken: false, used: false });
 
       const bRight = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), brickMatBase.clone());
-      bRight.position.set(x + 4.5, 3.55, 0.2);
+      bRight.position.set(x + 4.5, 2.95, 0.2);
       bRight.castShadow = true;
       this.scene.add(bRight);
-      this.blocks.push({ mesh: bRight, type: "brick", baseY: 3.55, bounceY: 0, bounceVel: 0, broken: false, used: false });
+      this.blocks.push({ mesh: bRight, type: "brick", baseY: 2.95, bounceY: 0, bounceVel: 0, broken: false, used: false });
+
+      // High Sky Bonus Coin above the bricks (catchable by standing on bricks!)
+      const skyCoinGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.12, 16);
+      skyCoinGeo.rotateX(Math.PI / 2);
+      const skyCoin = new THREE.Mesh(
+        skyCoinGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffd100, emissive: 0xff9f1c, emissiveIntensity: 0.6, metalness: 0.8, roughness: 0.15 })
+      );
+      skyCoin.position.set(x + 3.5, 4.9, 0.2);
+      this.scene.add(skyCoin);
+      this.skyCoins.push({ mesh: skyCoin, collected: false });
     }
   }
 
@@ -467,99 +541,301 @@ export class World3D {
 
   private buildHero() {
     const group = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe5a97c, roughness: 0.55 });
-    const overallMat = new THREE.MeshStandardMaterial({ color: 0x1982c4, roughness: 0.5 });
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x5c3324, roughness: 0.65 });
-    const gloveMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd100, emissive: 0xff9f1c, emissiveIntensity: 0.3 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x12101a });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1b892, roughness: 0.5 });
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xff8fa3, roughness: 0.6 });
+    const overallMat = new THREE.MeshStandardMaterial({ color: 0x1982c4, roughness: 0.45 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x6f3e24, roughness: 0.55 });
+    const soleMat = new THREE.MeshStandardMaterial({ color: 0xf8f9fa, roughness: 0.4 });
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd100, emissive: 0xff9f1c, emissiveIntensity: 0.35 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x161324, roughness: 0.6 });
 
-    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 0.34), overallMat);
+    // Legs + Stylized Boots with White Soles
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.58, 0.32), overallMat);
     leftLeg.position.set(-0.22, 0.48, 0);
     leftLeg.castShadow = true;
-    const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.46), bootMat);
-    leftBoot.position.set(0, -0.32, 0.05);
-    leftLeg.add(leftBoot);
+    const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.48), bootMat);
+    leftBoot.position.set(0, -0.3, 0.06);
+    const leftSole = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.5), soleMat);
+    leftSole.position.set(0, -0.41, 0.06);
+    leftLeg.add(leftBoot, leftSole);
 
-    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 0.34), overallMat);
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.58, 0.32), overallMat);
     rightLeg.position.set(0.22, 0.48, 0);
     rightLeg.castShadow = true;
-    const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.46), bootMat);
-    rightBoot.position.set(0, -0.32, 0.05);
-    rightLeg.add(rightBoot);
+    const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.48), bootMat);
+    rightBoot.position.set(0, -0.3, 0.06);
+    const rightSole = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.5), soleMat);
+    rightSole.position.set(0, -0.41, 0.06);
+    rightLeg.add(rightBoot, rightSole);
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.52), this.shirtMat);
+    // Torso + Overalls + Shoulder Straps + Gold Buttons
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.9, 0.5), this.shirtMat);
     torso.position.set(0, 1.24, 0);
     torso.castShadow = true;
 
-    const overalls = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.48, 0.56), overallMat);
+    const overalls = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.46, 0.54), overallMat);
     overalls.position.set(0, 1.0, 0);
 
-    const btnL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.08), goldMat);
+    const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.54), overallMat);
+    strapL.position.set(-0.24, 1.46, 0);
+    const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.54), overallMat);
+    strapR.position.set(0.24, 1.46, 0);
+
+    const btnL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10), goldMat);
+    btnL.rotation.x = Math.PI / 2;
     btnL.position.set(-0.24, 1.24, 0.28);
-    const btnR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.08), goldMat);
+    const btnR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10), goldMat);
+    btnR.rotation.x = Math.PI / 2;
     btnR.position.set(0.24, 1.24, 0.28);
 
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 0.32), darkMat);
-    pack.position.set(0, 1.28, -0.4);
+    // Tech Backpack with Dual Glowing LEDs
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.7, 0.3), darkMat);
+    pack.position.set(0, 1.28, -0.38);
     const packLed = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.14, 0.06),
+      new THREE.BoxGeometry(0.42, 0.12, 0.06),
       new THREE.MeshBasicMaterial({ color: 0x00e5ff })
     );
-    packLed.position.set(0, 1.4, -0.57);
+    packLed.position.set(0, 1.42, -0.54);
 
+    // 2-Segment Articulated Flowing 3D Cape
+    const capeUpper = new THREE.Group();
+    capeUpper.position.set(0, 1.62, -0.5);
+    const capeTopMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 0.5, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0xff3b5c, roughness: 0.4 })
+    );
+    capeTopMesh.position.y = -0.25;
+    capeTopMesh.castShadow = true;
+    const capeLower = new THREE.Mesh(
+      new THREE.BoxGeometry(0.78, 0.48, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0xe62245, roughness: 0.45 })
+    );
+    capeLower.position.set(0, -0.72, 0);
+    capeLower.castShadow = true;
+    capeUpper.add(capeTopMesh, capeLower);
+
+    // Articulated Arms + Puffy White Gloves
     const leftArm = new THREE.Group();
-    leftArm.position.set(-0.62, 1.56, 0);
-    const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.54, 0.28), this.shirtMat);
-    lSleeve.position.y = -0.25;
-    const lGlove = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), gloveMat);
-    lGlove.position.y = -0.62;
+    leftArm.position.set(-0.6, 1.56, 0);
+    const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.52, 0.26), this.shirtMat);
+    lSleeve.position.y = -0.24;
+    const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), gloveMat);
+    lGlove.position.y = -0.58;
     leftArm.add(lSleeve, lGlove);
 
     const rightArm = new THREE.Group();
-    rightArm.position.set(0.62, 1.56, 0);
-    const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.54, 0.28), this.shirtMat);
-    rSleeve.position.y = -0.25;
-    const rGlove = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.32), gloveMat);
-    rGlove.position.y = -0.62;
+    rightArm.position.set(0.6, 1.56, 0);
+    const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.52, 0.26), this.shirtMat);
+    rSleeve.position.y = -0.24;
+    const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), gloveMat);
+    rGlove.position.y = -0.58;
     rightArm.add(rSleeve, rGlove);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.78, 0.76), skinMat);
-    head.position.set(0, 2.12, 0);
+    // Cute Expressive Head Group (with Ears, Hair Tufts, Eye Sparkles, Rosy Cheeks & Cap)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.12, 0);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.8, 0.78), skinMat);
     head.castShadow = true;
 
-    const eyeWhiteL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.06), gloveMat);
-    eyeWhiteL.position.set(-0.18, 2.18, 0.38);
-    const eyeWhiteR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.06), gloveMat);
-    eyeWhiteR.position.set(0.18, 2.18, 0.38);
-    const pupilL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.08), darkMat);
-    pupilL.position.set(-0.16, 2.18, 0.39);
-    const pupilR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.08), darkMat);
-    pupilR.position.set(0.16, 2.18, 0.39);
+    const earL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.18), skinMat);
+    earL.position.set(-0.46, -0.02, 0);
+    const earR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.18), skinMat);
+    earR.position.set(0.46, -0.02, 0);
 
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.18), skinMat);
-    nose.position.set(0, 2.04, 0.44);
-    const stache = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.1), darkMat);
-    stache.position.set(0, 1.92, 0.41);
+    // Hair sideburns & back hair
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.45, 0.24), darkMat);
+    hairBack.position.set(0, 0.1, -0.32);
+    const hairL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.22), darkMat);
+    hairL.position.set(-0.4, 0.12, 0.22);
+    const hairR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.22), darkMat);
+    hairR.position.set(0.4, 0.12, 0.22);
 
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.32, 0.84), this.capMat);
-    cap.position.set(0, 2.54, 0);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.12, 0.34), this.capMat);
-    brim.position.set(0, 2.4, 0.48);
-    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.08), gloveMat);
-    badge.position.set(0, 2.56, 0.43);
+    // Blinking Eyes with White Sparkle Highlights
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, 0.06), gloveMat);
+    eyeL.position.set(-0.19, 0.06, 0.39);
+    const pupilL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.08), darkMat);
+    pupilL.position.set(0.02, 0, 0.01);
+    const glintL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.09), gloveMat);
+    glintL.position.set(-0.02, 0.05, 0.01);
+    eyeL.add(pupilL, glintL);
+
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, 0.06), gloveMat);
+    eyeR.position.set(0.19, 0.06, 0.39);
+    const pupilR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.08), darkMat);
+    pupilR.position.set(-0.02, 0, 0.01);
+    const glintR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.09), gloveMat);
+    glintR.position.set(-0.02, 0.05, 0.01);
+    eyeR.add(pupilR, glintR);
+
+    // Rosy Cheeks, Cute Rounded Nose & Smile
+    const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.04), blushMat);
+    cheekL.position.set(-0.28, -0.08, 0.39);
+    const cheekR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.04), blushMat);
+    cheekR.position.set(0.28, -0.08, 0.39);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), skinMat);
+    nose.position.set(0, -0.06, 0.44);
+    const stache = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.08), darkMat);
+    stache.position.set(0, -0.18, 0.41);
+
+    // Stylized Cap + Curved Visor + Glowing Emblem
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.32, 0.88), this.capMat);
+    cap.position.set(0, 0.42, 0);
+    const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.12, 0.72), this.capMat);
+    capTop.position.set(0, 0.6, -0.02);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.1, 0.38), this.capMat);
+    brim.position.set(0, 0.28, 0.5);
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 12), gloveMat);
+    badge.rotation.x = Math.PI / 2;
+    badge.position.set(0, 0.44, 0.45);
     const badgeGem = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.12, 0.1),
+      new THREE.OctahedronGeometry(0.08, 0),
       new THREE.MeshBasicMaterial({ color: 0x39ff88 })
     );
-    badgeGem.position.set(0, 2.56, 0.44);
+    badgeGem.position.set(0, 0.44, 0.48);
+
+    headGroup.add(
+      head, earL, earR, hairBack, hairL, hairR,
+      eyeL, eyeR, cheekL, cheekR, nose, stache,
+      cap, capTop, brim, badge, badgeGem
+    );
+
+    // Golden Star Power Aura Ring (visible when Star Power >= 3 coins)
+    const starAura = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.05, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd100, transparent: true, opacity: 0 })
+    );
+    starAura.rotation.x = Math.PI / 2;
+    starAura.position.y = 1.2;
 
     group.add(
-      leftLeg, rightLeg, torso, overalls, btnL, btnR, pack, packLed,
-      leftArm, rightArm, head, eyeWhiteL, eyeWhiteR, pupilL, pupilR,
-      nose, stache, cap, brim, badge, badgeGem
+      leftLeg, rightLeg, torso, overalls, strapL, strapR, btnL, btnR, pack, packLed,
+      capeUpper, leftArm, rightArm, headGroup, starAura
     );
-    return { group, leftLeg, rightLeg, leftArm, rightArm };
+    return { group, leftLeg, rightLeg, leftArm, rightArm, headGroup, eyeL, eyeR, capeUpper, capeLower, starAura };
+  }
+
+  private buildRoadCars(): void {
+    const carColors = [0xff3b5c, 0x00e5ff, 0xffd100, 0x39ff88];
+    for (let i = 0; i < 6; i++) {
+      const grp = new THREE.Group();
+      const col = carColors[i % carColors.length];
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.45, 0.85),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })
+      );
+      body.position.y = 0.35;
+      body.castShadow = true;
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.36, 0.72),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+      );
+      cab.position.set(-0.1, 0.72, 0);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x12101a });
+      for (const wx of [-0.45, 0.45]) {
+        for (const wz of [-0.44, 0.44]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 10), wheelMat);
+          w.rotation.x = Math.PI / 2;
+          w.position.set(wx, 0.18, wz);
+          grp.add(w);
+        }
+      }
+      const light = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.6), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+      light.position.set(0.76, 0.36, 0);
+      grp.add(body, cab, light);
+      grp.position.set(i * 22, 0.08, -0.95);
+      this.scene.add(grp);
+      this.cars.push({ group: grp, speed: 0.07 + (i % 3) * 0.025 });
+    }
+  }
+
+  private buildMushroomsAndStars(): void {
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xff3b5c });
+    const spotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    for (let x = 3; x < 118; x += 11) {
+      const mGrp = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.45, 10), stemMat);
+      stem.position.y = 0.22;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
+      cap.position.y = 0.42;
+      cap.castShadow = true;
+      const spot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.18), spotMat);
+      spot.position.set(0, 0.78, 0.18);
+      mGrp.add(stem, cap, spot);
+      mGrp.position.set(x, 0, 2.75);
+      this.scene.add(mGrp);
+      this.mushrooms.push(mGrp);
+    }
+
+    const starMat = new THREE.MeshStandardMaterial({
+      color: 0xffd100,
+      emissive: 0xff9f1c,
+      emissiveIntensity: 0.6,
+      metalness: 0.5,
+      roughness: 0.2
+    });
+    for (let x = 19.5; x < 115; x += 20) {
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), starMat);
+      star.position.set(x, 5.2, 0.2);
+      this.scene.add(star);
+      this.stars.push(star);
+    }
+  }
+
+  private buildButterflies(): void {
+    const bfColors = [0xff5ca8, 0x00e5ff, 0xffd100, 0x39ff88];
+    for (let i = 0; i < 14; i++) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: bfColors[i % bfColors.length], side: THREE.DoubleSide });
+      const wL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.14), mat);
+      wL.position.x = -0.09;
+      const wR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.14), mat);
+      wR.position.x = 0.09;
+      grp.add(wL, wR);
+      grp.position.set(i * 8.5, 0.8 + (i % 3) * 0.25, 2.8);
+      this.scene.add(grp);
+      this.butterflies.push(grp);
+    }
+  }
+
+  private buildSkyIslands(): void {
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x4cc940, roughness: 0.8 });
+    const dirtMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9 });
+    const treeMat = new THREE.MeshStandardMaterial({ color: 0x38b000 });
+    for (let x = 15; x < 115; x += 24) {
+      const isl = new THREE.Group();
+      const top = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.5, 2.6), grassMat);
+      const bot = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 2.0), dirtMat);
+      bot.position.y = -0.7;
+      const miniTree = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 1.1), treeMat);
+      miniTree.position.set(0.8, 0.85, 0);
+      isl.add(top, bot, miniTree);
+      isl.position.set(x, 6.2 + (x % 3) * 0.4, -7.5);
+      this.scene.add(isl);
+      this.skyIslands.push(isl);
+    }
+  }
+
+  private buildWindmills(): void {
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d3, roughness: 0.6 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xff3b5c, roughness: 0.4 });
+    for (let x = 22; x < 115; x += 26) {
+      const grp = new THREE.Group();
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.5, 5.2, 8), towerMat);
+      tower.position.y = 2.6;
+      const blades = new THREE.Group();
+      blades.position.set(0, 5.0, 0.35);
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.28, 0.08), bladeMat);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.2, 0.08), bladeMat);
+      blades.add(b1, b2);
+      grp.add(tower, blades);
+      grp.position.set(x, 0, -18);
+      this.scene.add(grp);
+      this.windmills.push(blades);
+    }
   }
 
   private buildLighthouse(x: number, z: number): THREE.Mesh {
@@ -597,17 +873,24 @@ export class World3D {
   }
 
   public triggerJump(): void {
-    if (this.jumpY === 0) {
-      this.jumpVel = 0.30;
+    if (this.isGrounded) {
+      this.jumpVel = 0.34;
+      this.isGrounded = false;
       this.wasInAir = true;
       this.heroGroup.scale.set(0.88, 1.15, 0.88);
     }
+  }
+
+  public setPowerLevel(coins: number): void {
+    this.starPower = coins >= 3;
+    this.megaTrail = coins >= 5;
   }
 
   public collectSkill(name: string): void {
     const coin = this.skillCoins.get(name);
     if (!coin || !coin.visible) return;
     coin.visible = false;
+    this.collectRingLife = 1;
     this.spawnBurst(coin.position.x, coin.position.y, coin.position.z, 0xffd100, 14, 0.24);
   }
 
@@ -638,7 +921,19 @@ export class World3D {
     const speed = Math.abs(worldX - this.lastWorldX);
     this.lastWorldX = worldX;
 
-    if (this.jumpY > 0 || this.jumpVel > 0) {
+    // Platformer Physics: Stand on top of Bricks OR fall to road!
+    let supportY = 0;
+    for (const blk of this.blocks) {
+      if (!blk.broken && Math.abs(heroX - blk.mesh.position.x) < 0.78) {
+        const blkTop = blk.baseY + 0.46 - 0.1;
+        if (this.jumpY >= blkTop - 0.35 && this.jumpVel <= 0) {
+          supportY = Math.max(supportY, blkTop);
+        }
+      }
+    }
+    this.groundY = supportY;
+
+    if (!this.isGrounded || this.jumpY > this.groundY || this.jumpVel !== 0) {
       this.jumpY += this.jumpVel;
       this.jumpVel -= 0.013;
 
@@ -653,31 +948,134 @@ export class World3D {
         }
       }
 
-      if (this.jumpY <= 0) {
-        this.jumpY = 0;
+      if (this.jumpY <= this.groundY) {
+        this.jumpY = this.groundY;
         this.jumpVel = 0;
+        this.isGrounded = true;
         if (this.wasInAir) {
           this.wasInAir = false;
           this.heroGroup.scale.set(1.18, 0.84, 1.18);
-          this.spawnBurst(heroX, 0.2, 0.2, 0xe8e3d3, 6, 0.12);
+          this.spawnBurst(heroX, this.jumpY + 0.2, 0.2, 0xe8e3d3, 6, 0.12);
         }
+      } else {
+        this.isGrounded = false;
       }
+    } else {
+      this.jumpY = this.groundY;
     }
 
+    // Catch high Sky Bonus Coins when standing/jumping near them
+    this.skyCoins.forEach((sc, i) => {
+      if (!sc.collected) {
+        sc.mesh.rotation.y = now * 0.005 + i;
+        sc.mesh.position.y = 4.9 + Math.sin(now * 0.004 + i) * 0.2;
+        if (Math.abs(heroX - sc.mesh.position.x) < 0.95 && Math.abs((this.jumpY + 1.4) - sc.mesh.position.y) < 1.2) {
+          sc.collected = true;
+          sc.mesh.visible = false;
+          this.collectRingLife = 1;
+          this.spawnBurst(sc.mesh.position.x, sc.mesh.position.y, 0.2, 0xffd100, 14, 0.22);
+          this.onBlockHit?.("skycoin");
+        }
+      }
+    });
+
     this.heroGroup.scale.lerp(new THREE.Vector3(1, 1, 1), 0.16);
-    const idleBob = speed < 0.005 && this.jumpY === 0 ? Math.sin(now * 0.004) * 0.05 : 0;
+    const idleBob = speed < 0.005 && this.isGrounded ? Math.sin(now * 0.004) * 0.05 : 0;
 
     this.heroGroup.position.set(heroX, 0.1 + this.jumpY + idleBob, 0.2);
     const targetRotY = level.id === 0 ? -0.35 : 0.35;
     this.heroGroup.rotation.y += (targetRotY - this.heroGroup.rotation.y) * 0.1;
 
-    const swing = this.jumpY > 0 ? 0.55 : Math.sin(walkPhase * 12) * 0.45;
+    const swing = !this.isGrounded ? 0.55 : Math.sin(walkPhase * 12) * 0.45;
     this.leftLeg.rotation.x = swing;
     this.rightLeg.rotation.x = -swing;
     this.leftArm.rotation.x = -swing * 0.8;
-    this.rightArm.rotation.x = this.jumpY > 0 ? -Math.PI * 0.85 : swing * 0.8;
+    this.rightArm.rotation.x = !this.isGrounded ? -Math.PI * 0.85 : swing * 0.8;
 
-    this.shirtMat.color.setHex(level.accentHex);
+    this.shirtMat.color.setHex(this.starPower ? 0xffd100 : level.accentHex);
+    this.capMat.color.setHex(this.starPower ? 0xffd100 : 0xff3b5c);
+
+    // Dynamic 2-segment cape flutter, eye blink, head tilt & Star Aura
+    const isRunning = speed > 0.04;
+    this.capeUpper.rotation.x = isRunning || !this.isGrounded
+      ? 0.55 + Math.sin(now * 0.02) * 0.2
+      : 0.16 + Math.sin(now * 0.004) * 0.05;
+    this.capeLower.rotation.x = isRunning || !this.isGrounded
+      ? 0.28 + Math.sin(now * 0.02 - 0.8) * 0.25
+      : 0.08 + Math.sin(now * 0.004 - 0.6) * 0.06;
+
+    // Periodic eye blink every ~3.2s
+    const blinkCycle = now % 3200;
+    const eyeScaleY = blinkCycle < 120 ? 0.12 : 1;
+    this.eyeL.scale.y = eyeScaleY;
+    this.eyeR.scale.y = eyeScaleY;
+    this.headGroup.rotation.z = Math.sin(now * 0.0025) * 0.04;
+
+    if (this.starPower) {
+      (this.starAura.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(now * 0.01) * 0.25;
+      this.starAura.rotation.z = now * 0.006;
+    }
+
+    this.butterflies.forEach((bf, i) => {
+      bf.position.y = 0.8 + Math.sin(now * 0.006 + i) * 0.35;
+      bf.position.x += Math.sin(now * 0.002 + i) * 0.01;
+      bf.children[0].rotation.z = Math.sin(now * 0.025 + i) * 0.7;
+      bf.children[1].rotation.z = -Math.sin(now * 0.025 + i) * 0.7;
+    });
+    if (isRunning && this.isGrounded && Math.random() < 0.35) {
+      const trailCol = this.megaTrail
+        ? [0xff3b5c, 0xffd100, 0x39ff88, 0x00e5ff, 0xb86bff][Math.floor(Math.random() * 5)]
+        : 0xe8e3d3;
+      this.spawnBurst(heroX - 0.35, this.jumpY + 0.18, 0.2, trailCol, 2, this.megaTrail ? 0.16 : 0.1);
+    }
+
+    // Animate road Go-Karts, Mushrooms & Floating Stars
+    this.cars.forEach((c) => {
+      c.group.position.x += c.speed;
+      if (c.group.position.x > 135) c.group.position.x = -18;
+      c.group.position.y = 0.08 + Math.abs(Math.sin(now * 0.02 + c.group.position.x)) * 0.03;
+    });
+
+    this.mushrooms.forEach((m, i) => {
+      const s = 1 + Math.sin(now * 0.005 + i) * 0.06;
+      m.scale.set(s, 2 - s, s);
+    });
+
+    this.stars.forEach((st, i) => {
+      st.rotation.y = now * 0.004 + i;
+      st.position.y = 5.2 + Math.sin(now * 0.004 + i) * 0.35;
+    });
+
+    this.piranhas.forEach((p, i) => {
+      const pop = Math.max(0, Math.sin(now * 0.0022 + i * 1.4));
+      p.position.y = 0.25 + pop * 1.25;
+    });
+
+    this.skyIslands.forEach((isl, i) => {
+      isl.position.y = 6.2 + (i % 3) * 0.4 + Math.sin(now * 0.0015 + i) * 0.25;
+    });
+
+    this.windmills.forEach((blades, i) => {
+      blades.rotation.z = now * (0.0018 + i * 0.0002);
+    });
+
+    if (this.collectRingLife > 0) {
+      this.collectRingLife -= 0.035;
+      const s = 1 + (1 - this.collectRingLife) * 2.2;
+      this.collectRing.position.set(heroX, 0.4 + (1 - this.collectRingLife) * 2.4, 0.2);
+      this.collectRing.scale.set(s, s, s);
+      (this.collectRing.material as THREE.MeshBasicMaterial).opacity = Math.max(0, this.collectRingLife);
+    } else {
+      (this.collectRing.material as THREE.MeshBasicMaterial).opacity = 0;
+    }
+
+    // Level 8 Victory Fireworks
+    if (level.id === 8 && now - this.lastFireworkTime > 1100) {
+      this.lastFireworkTime = now;
+      const fwColors = [0xffd100, 0x39ff88, 0x00e5ff, 0xff5ca8];
+      const col = fwColors[Math.floor(Math.random() * fwColors.length)];
+      this.spawnBurst(worldX + (Math.random() - 0.5) * 8, 5.5 + Math.random() * 2.5, -3, col, 18, 0.22);
+    }
 
     this.sunLight.position.set(heroX + 18, 30, 18);
     this.sunLight.target.position.set(heroX, 0, 0);

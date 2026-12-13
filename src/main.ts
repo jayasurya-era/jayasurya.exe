@@ -1,6 +1,6 @@
 import "./styles.css";
 import { retroAudio } from "./audio";
-import { CERTIFICATIONS, LEVELS, OWNER, PROJECTS, SERVICES, SKILLS } from "./data";
+import { CERTIFICATIONS, LEVELS, OWNER, PROJECTS, SERVICES, SKILL_CATEGORIES, SKILLS } from "./data";
 import type { LevelConfig, ProjectItem } from "./types";
 import { World3D } from "./world3d";
 
@@ -14,9 +14,21 @@ const world = new World3D(worldContainer, (hitType) => {
   } else {
     coins += 1;
     coinsCounter.textContent = `COINS ${coins}`;
+    world.setPowerLevel(coins);
     retroAudio.coinPop();
+
+    if (coins === 3) showToast("★ 3 COINS: GOLDEN STAR POWER!");
+    else if (coins === 5) showToast("★ 5 COINS: MEGA RAINBOW TRAIL!");
+    else if (coins === 8) showToast("★ 8 COINS: MARIO MASTER UNLOCKED!");
   }
 });
+
+function showToast(msg: string): void {
+  skillToast.textContent = msg;
+  skillToast.classList.remove("hidden");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => skillToast.classList.add("hidden"), 2200);
+}
 
 const bootScreen = document.getElementById("boot-screen") as HTMLElement;
 const bootBarFill = document.getElementById("boot-bar-fill") as HTMLElement;
@@ -28,7 +40,6 @@ const hudMood = document.getElementById("hud-mood") as HTMLElement;
 const hudDialogue = document.getElementById("hud-dialogue") as HTMLElement;
 const heartsBox = document.getElementById("hearts-box") as HTMLElement;
 const skillsCounter = document.getElementById("skills-counter") as HTMLElement;
-const inventoryBar = document.getElementById("inventory-bar") as HTMLElement;
 const scrollPctEl = document.getElementById("scroll-pct") as HTMLElement;
 const progressSegments = document.getElementById("progress-segments") as HTMLElement;
 
@@ -42,6 +53,10 @@ const projectsGrid = document.getElementById("projects-grid") as HTMLElement;
 const filterButtons = document.querySelectorAll<HTMLButtonElement>(".filter-btn");
 const certsList = document.getElementById("certs-list") as HTMLElement;
 const servicesList = document.getElementById("services-list") as HTMLElement;
+const skillsCatGrid = document.getElementById("skills-cat-grid") as HTMLElement;
+const skillToast = document.getElementById("skill-toast") as HTMLElement;
+const trophyTabs = document.querySelectorAll<HTMLButtonElement>(".trophy-tab");
+let toastTimer = 0;
 
 const modal = document.getElementById("project-modal") as HTMLElement;
 const modalClose = document.getElementById("modal-close") as HTMLElement;
@@ -192,6 +207,31 @@ SERVICES.forEach((s) => {
   servicesList.appendChild(div);
 });
 
+SKILL_CATEGORIES.forEach((cat) => {
+  const box = document.createElement("div");
+  box.className = "skill-cat-box";
+  const chips = cat.items.map((item) => `<span class="chip">${item}</span>`).join("");
+  box.innerHTML = `<div class="skill-cat-title">${cat.title}</div><div class="chip-row">${chips}</div>`;
+  skillsCatGrid.appendChild(box);
+});
+
+trophyTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    trophyTabs.forEach((t) => t.classList.remove("active"));
+    tab.classList.add("active");
+    const target = tab.dataset.tab;
+    document.getElementById("tab-certs")?.classList.toggle("hidden", target !== "certs");
+    document.getElementById("tab-skills")?.classList.toggle("hidden", target !== "skills");
+    document.getElementById("tab-services")?.classList.toggle("hidden", target !== "services");
+    retroAudio.click();
+  });
+});
+
+// Unlock WebAudio on first user gesture so default SND: ON works immediately
+(["pointerdown", "keydown", "wheel"] as const).forEach((evt) => {
+  window.addEventListener(evt, () => retroAudio.unlock(), { once: true, passive: true });
+});
+
 // Controls
 sndToggle.addEventListener("click", () => {
   const on = retroAudio.toggle();
@@ -227,6 +267,17 @@ questButtons.forEach((btn) => {
   });
 });
 
+emailCta.addEventListener("click", () => {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(OWNER.email).catch(() => {});
+  }
+  const prev = emailCta.textContent;
+  emailCta.textContent = "EMAILING jayasurya28806...";
+  window.setTimeout(() => {
+    emailCta.textContent = prev || "EMAIL ME";
+  }, 2200);
+});
+
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") modal.classList.add("hidden");
   if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
@@ -250,21 +301,6 @@ worldContainer.addEventListener("click", () => {
 
 function getCurrentLevel(p: number): LevelConfig {
   return LEVELS.find((l) => p >= l.start && p < l.end) || LEVELS[LEVELS.length - 1];
-}
-
-function renderInventory(): void {
-  inventoryBar.innerHTML = "";
-  if (unlockedSkills.size === 0) {
-    inventoryBar.innerHTML = '<span class="inv-empty">Scroll to collect 3D skill orbs...</span>';
-    return;
-  }
-  unlockedSkills.forEach((name) => {
-    const chip = document.createElement("span");
-    chip.className = "inv-item";
-    chip.textContent = name;
-    inventoryBar.appendChild(chip);
-  });
-  inventoryBar.scrollLeft = 0;
 }
 
 function updateHUD(p: number): LevelConfig {
@@ -304,16 +340,21 @@ function updateHUD(p: number): LevelConfig {
   panelContact.classList.toggle("hidden", p < 0.90);
 
   let added = false;
+  let lastSkillName = "";
   SKILLS.forEach((sk) => {
     if (p >= sk.at && !unlockedSkills.has(sk.name)) {
       unlockedSkills.add(sk.name);
       world.collectSkill(sk.name);
       added = true;
+      lastSkillName = sk.name;
     }
   });
   if (added) {
     retroAudio.skillPickup();
-    renderInventory();
+    skillToast.textContent = `★ SKILL UNLOCKED: ${lastSkillName}`;
+    skillToast.classList.remove("hidden");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => skillToast.classList.add("hidden"), 1800);
   }
   skillsCounter.textContent = `SKILLS ${unlockedSkills.size}/${SKILLS.length}`;
   return lvl;

@@ -175,6 +175,20 @@ body.crt-active .crt-overlay { opacity: 1; }
   box-shadow: 6px 6px 0 var(--bg-shadow); padding: 14px 18px;
 }
 .certs-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.trophy-tab { font-family: var(--font-pixel); font-size: 8px; padding: 6px 8px; background: var(--bg-shadow); color: var(--lavender); border: 2px solid var(--lavender); cursor: pointer; }
+.trophy-tab.active, .trophy-tab:hover { background: var(--green); color: var(--bg-navy); border-color: var(--cream); }
+.tab-pane.hidden { display: none; }
+.skills-cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.skill-cat-box { background: var(--bg-shadow); border: 2px solid var(--cyan); padding: 9px; }
+.skill-cat-title { font-family: var(--font-pixel); font-size: 8px; color: var(--gold); margin-bottom: 6px; }
+.skill-toast {
+  position: absolute; top: 82px; left: 50%; transform: translateX(-50%);
+  z-index: 60; font-family: var(--font-pixel); font-size: 10px;
+  padding: 8px 14px; background: rgba(11,11,38,0.95); color: var(--green);
+  border: 2px solid var(--gold); box-shadow: 4px 4px 0 var(--bg-shadow);
+  pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+}
+.skill-toast.hidden { opacity: 0; transform: translate(-50%, -10px); }
 .sub-head { font-family: var(--font-pixel); font-size: 9px; color: var(--cyan); margin-bottom: 8px; }
 .certs-list, .services-list { display: flex; flex-direction: column; gap: 6px; }
 .cert-item { background: var(--bg-shadow); border-left: 3px solid var(--gold); padding: 6px 9px; font-size: 16px; }
@@ -219,18 +233,14 @@ body.crt-active .crt-overlay { opacity: 1; }
 .modal-list { padding-left: 18px; font-size: 18px; color: var(--lavender); }
 .modal-vision { font-size: 18px; color: var(--gold); font-style: italic; margin-bottom: 10px; }
 
-/* Bottom HUD */
+/* Bottom HUD (Sleek Progress Pill) */
 .hud-bottom {
-  position: absolute; bottom: 10px; left: 14px; right: 14px;
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  background: rgba(11,11,38,0.9); border: 2px solid var(--cream); box-shadow: 3px 3px 0 var(--bg-shadow);
+  position: absolute; bottom: 10px; right: 14px;
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(11,11,38,0.88); backdrop-filter: blur(6px);
+  border: 2px solid var(--cream); box-shadow: 3px 3px 0 var(--bg-shadow);
   padding: 7px 12px; z-index: 50;
 }
-.inventory-wrap { display: flex; align-items: center; gap: 8px; overflow: hidden; flex: 1; }
-.inv-label { font-family: var(--font-pixel); font-size: 8px; color: var(--gold); white-space: nowrap; }
-.inventory-bar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.inv-empty { font-size: 16px; color: var(--lavender); }
-.inv-item { font-family: var(--font-pixel); font-size: 8px; padding: 4px 6px; background: var(--bg-shadow); border: 1px solid var(--green); color: var(--green); white-space: nowrap; }
 .scroll-progress-wrap { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .scroll-pct { font-family: var(--font-pixel); font-size: 8px; color: var(--cream); }
 .progress-segments { display: flex; gap: 3px; }

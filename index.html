@@ -51,6 +51,7 @@
   <!-- Fixed 3D Stage -->
   <div id="stage" class="stage">
     <div id="three-root" class="three-root"></div>
+    <div id="skill-toast" class="skill-toast hidden">★ SKILL UNLOCKED: JAVASCRIPT</div>
 
     <!-- Persistent Top HUD -->
     <header class="hud-top">
@@ -86,7 +87,7 @@
           </div>
           <div id="skills-counter" class="skills-counter">SKILLS 0/12</div>
           <div id="coins-counter" class="skills-counter" style="color: var(--gold);">COINS 0</div>
-          <button id="snd-toggle" class="hud-toggle" aria-pressed="false">SND: OFF</button>
+          <button id="snd-toggle" class="hud-toggle active" aria-pressed="true">SND: ON</button>
           <button id="crt-toggle" class="hud-toggle active" aria-pressed="true">CRT: ON</button>
         </div>
       </div>
@@ -168,20 +169,21 @@
 
       <section id="panel-certs" class="overlay-panel certs-panel hidden">
         <div class="panel-header">
-          <span class="badge-gold">TROPHY ROOM · 7 CERTIFICATIONS &amp; 5 SERVICES</span>
-          <a href="https://jayasuryaa28.github.io/magicalportfolio/" target="_blank" rel="noopener noreferrer" class="pixel-link">
-            MAGICAL PORTFOLIO ↗
-          </a>
+          <span class="badge-gold">TROPHY ROOM · SKILLS, CERTIFICATIONS &amp; SERVICES</span>
+          <div class="filter-row">
+            <button class="trophy-tab active" data-tab="certs">CERTIFICATIONS (6)</button>
+            <button class="trophy-tab" data-tab="skills">JAYASURYA – SKILLS (5)</button>
+            <button class="trophy-tab" data-tab="services">SERVICES (5)</button>
+          </div>
         </div>
-        <div class="certs-layout">
-          <div>
-            <h3 class="sub-head">CERTIFICATIONS &amp; LEADERSHIP</h3>
-            <div id="certs-list" class="certs-list"></div>
-          </div>
-          <div>
-            <h3 class="sub-head">WHAT I BUILD (SERVICES)</h3>
-            <div id="services-list" class="services-list"></div>
-          </div>
+        <div id="tab-certs" class="tab-pane">
+          <div id="certs-list" class="certs-list"></div>
+        </div>
+        <div id="tab-skills" class="tab-pane hidden">
+          <div id="skills-cat-grid" class="skills-cat-grid"></div>
+        </div>
+        <div id="tab-services" class="tab-pane hidden">
+          <div id="services-list" class="services-list"></div>
         </div>
       </section>
 
@@ -213,14 +215,8 @@
       </section>
     </main>
 
-    <!-- Persistent Bottom HUD -->
+    <!-- Persistent Bottom Progress Pill (Inventory Removed) -->
     <footer class="hud-bottom">
-      <div class="inventory-wrap">
-        <span class="inv-label">INVENTORY:</span>
-        <div id="inventory-bar" class="inventory-bar">
-          <span class="inv-empty">Scroll to collect 3D skill orbs...</span>
-        </div>
-      </div>
       <div class="scroll-progress-wrap">
         <span id="scroll-pct" class="scroll-pct">SCROLL 0%</span>
         <div class="progress-segments" id="progress-segments"></div>

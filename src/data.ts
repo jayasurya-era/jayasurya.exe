@@ -1,4 +1,4 @@
-import type { CertificationItem, LevelConfig, OwnerProfile, ProjectItem, SkillItem } from "./types";
+import type { CertificationItem, LevelConfig, OwnerProfile, ProjectItem, SkillCategory, SkillItem } from "./types";
 
 export const OWNER: OwnerProfile = {
   name: "Jayasurya",
@@ -176,14 +176,55 @@ export const PROJECTS: ProjectItem[] = [
   }
 ];
 
+export const SKILL_CATEGORIES: SkillCategory[] = [
+  {
+    title: "1. TECHNICAL SKILLS",
+    items: [
+      "JavaScript", "TypeScript", "Python", "React.js", "React Native",
+      "Node.js", "FastAPI", "HTML5", "CSS3", "Three.js",
+      "REST API Integration", "AI/ML Development", "Generative AI",
+      "Full-Stack Development", "Android App Development"
+    ]
+  },
+  {
+    title: "2. AI & RESEARCH",
+    items: [
+      "AI Application Development", "Prompt Engineering", "AI Model Development",
+      "AI Integration", "Machine Learning Fundamentals",
+      "Quantum Computing Research", "Scientific Research & Technical Documentation"
+    ]
+  },
+  {
+    title: "3. DESIGN & CREATIVE SKILLS",
+    items: [
+      "UI/UX Design", "3D Web Development", "Creative Thinking",
+      "Digital Content Creation", "Website Design", "Design Thinking"
+    ]
+  },
+  {
+    title: "4. PROFESSIONAL SKILLS",
+    items: [
+      "Leadership", "Team Management", "Project Management",
+      "Problem Solving", "Communication", "Critical Thinking",
+      "Team Collaboration", "Innovation"
+    ]
+  },
+  {
+    title: "5. ADDITIONAL SKILLS",
+    items: [
+      "English Typewriting – Junior & Senior", "Documentation",
+      "Technical Writing", "Presentation Skills"
+    ]
+  }
+];
+
 export const CERTIFICATIONS: CertificationItem[] = [
-  { num: "01", title: "English Typewriting – Junior", desc: "Foundational English typing skills and accuracy." },
-  { num: "02", title: "English Typewriting – Senior", desc: "Advanced English typing proficiency and speed." },
-  { num: "03", title: "HDFD Course", desc: "Higher Diploma in Fashion Designing — creative & design fundamentals." },
-  { num: "04", title: "NPTEL – Python for Data Science", desc: "Python programming and data science fundamentals." },
-  { num: "05", title: "Hackathon – Team Leader", desc: "Led Quantum Coders team in Smart India Hackathon (SIH)." },
-  { num: "06", title: "College Science Club – President", desc: "Student leadership, scientific activities & initiatives." },
-  { num: "07", title: "Research Publication – QSIL", desc: "Published 'Quantum Spacetime Interlock Law' (Zenodo DOI)." }
+  { num: "01", title: "NPTEL – Python for Data Science", desc: "Python programming and data science fundamentals." },
+  { num: "02", title: "HDFD Course", desc: "Higher Diploma in Fashion Designing — creative & design fundamentals." },
+  { num: "03", title: "English Typewriting – Junior & Senior", desc: "Foundational & advanced English typing speed and accuracy." },
+  { num: "04", title: "Hackathon Team Leader – Quantum Coders", desc: "Led Quantum Coders team in Smart India Hackathon (SIH)." },
+  { num: "05", title: "College Science Club President", desc: "Student leadership, scientific activities & collaborative initiatives." },
+  { num: "06", title: "QSIL – Quantum Spacetime Interlock Law", desc: "Published Research Publication (Zenodo DOI: 10.5281/zenodo.22996262)." }
 ];
 
 export const SERVICES: string[] = [

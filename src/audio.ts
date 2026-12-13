@@ -1,14 +1,21 @@
 class RetroAudio {
-  private enabled = false;
+  private enabled = true;
   private ctx: AudioContext | null = null;
 
-  public toggle(): boolean {
-    this.enabled = !this.enabled;
-    if (this.enabled && !this.ctx) {
+  public unlock(): void {
+    if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) this.ctx = new AudioCtx();
     }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  public toggle(): boolean {
+    this.enabled = !this.enabled;
     if (this.enabled) {
+      this.unlock();
       this.playTone(523.25, 0.08, "square", 0.06);
       setTimeout(() => this.playTone(659.25, 0.1, "square", 0.06), 70);
     }
@@ -16,10 +23,9 @@ class RetroAudio {
   }
 
   public playTone(freq: number, duration = 0.08, type: OscillatorType = "square", gainVal = 0.05): void {
-    if (!this.enabled || !this.ctx) return;
-    if (this.ctx.state === "suspended") {
-      this.ctx.resume().catch(() => {});
-    }
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;

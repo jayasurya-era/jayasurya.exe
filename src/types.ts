@@ -52,6 +52,11 @@ export interface CertificationItem {
   desc: string;
 }
 
+export interface SkillCategory {
+  title: string;
+  items: string[];
+}
+
 export interface OwnerProfile {
   name: string;
   role: string;
